@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ScaleSync — Group Weight Tracker</title>
+    <meta name="theme-color" content="#F2F2F7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ScaleSync" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  </head>
+  <body>
+    <header class="top-bar">
+      <h1 id="pageTitle">ScaleSync</h1>
+      <button id="openScanBtn" class="btn-secondary" type="button">Scan Scale</button>
+    </header>
+
+    <main class="container">
+      <!-- LOG TAB -->
+      <section id="tab-log" class="tab-panel active">
+        <div class="card">
+          <div class="card-header">
+            <h2>Log Weight</h2>
+            <button id="openAddPersonBtn" class="link-btn" type="button">+ Add Person</button>
+          </div>
+          <div id="personChips" class="chip-row"></div>
+          <form id="quickLogForm" class="stack">
+            <div class="input-row">
+              <input id="weightInput" type="number" inputmode="decimal" step="0.1" min="1" max="999" placeholder="74.5" required />
+              <div class="segmented" id="logUnitToggle">
+                <button type="button" data-unit="kg" class="active">kg</button>
+                <button type="button" data-unit="lbs">lbs</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <input id="dateInput" type="date" required />
+              <input id="noteInput" type="text" maxlength="80" placeholder="Note (optional)" />
+            </div>
+            <button type="submit" class="btn-primary">Save Weight</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>History</h2>
+            <select id="historyFilter" aria-label="Filter by person"></select>
+          </div>
+          <div id="historyList" class="list"></div>
+        </div>
+      </section>
+
+      <!-- TRENDS TAB -->
+      <section id="tab-trends" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Group Trend</h2>
+            <div class="segmented" id="rangeToggle">
+              <button type="button" data-range="7">7D</button>
+              <button type="button" data-range="30" class="active">30D</button>
+              <button type="button" data-range="90">90D</button>
+              <button type="button" data-range="all">All</button>
+            </div>
+          </div>
+          <div id="chartFilterChips" class="chip-row"></div>
+          <div class="chart-wrap">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- PEOPLE TAB -->
+      <section id="tab-people" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Individuals</h2>
+            <button id="addPersonTabBtn" class="btn-primary small" type="button">+ Add</button>
+          </div>
+          <div id="peopleList" class="list"></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS TAB -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card stack">
+          <h2>Display Unit</h2>
+          <div class="segmented" id="displayUnitToggle">
+            <button type="button" data-unit="kg" class="active">kg</button>
+            <button type="button" data-unit="lbs">lbs</button>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <h2>Backup & Restore</h2>
+          <p class="muted">Save your records to the iPhone Files app or open them in Apple Numbers.</p>
+          <div class="grid-2">
+            <button id="exportJsonBtn" class="btn-primary" type="button">Export JSON</button>
+            <button id="exportCsvBtn" class="btn-secondary" type="button">Export CSV</button>
+          </div>
+          <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+          <button id="importJsonBtn" class="btn-secondary" type="button">Import / Restore JSON</button>
+          <div id="restoreConfirmBox" class="restore-box hidden">
+            <p id="restoreSummary"></p>
+            <div class="grid-2">
+              <button id="restoreMergeBtn" class="btn-primary" type="button">Merge</button>
+              <button id="restoreOverwriteBtn" class="btn-danger" type="button">Overwrite</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM TAB BAR -->
+    <nav class="tab-bar" aria-label="Navigation">
+      <button type="button" data-tab="log" class="active">Log</button>
+      <button type="button" data-tab="trends">Trends</button>
+      <button type="button" data-tab="people">People</button>
+      <button type="button" data-tab="settings">Settings</button>
+    </nav>
+
+    <!-- OCR MODAL -->
+    <div id="ocrModal" class="modal hidden">
+      <div class="sheet">
+        <div class="card-header">
+          <h2>Scan Scale Photo</h2>
+          <button id="closeOcrBtn" class="link-btn" type="button">Close</button>
+        </div>
+        <input id="ocrCameraInput" type="file" accept="image/*" capture="environment" hidden />
+        <input id="ocrFileInput" type="file" accept="image/*" hidden />
+        <div class="grid-2">
+          <button id="takePhotoBtn" class="btn-primary" type="button">Take Photo</button>
+          <button id="pickPhotoBtn" class="btn-secondary" type="button">Photo Library</button>
+        </div>
+        <img id="ocrPreview" class="ocr-preview hidden" alt="Scale preview" />
+        <p id="ocrStatus" class="muted"></p>
+        <form id="ocrForm" class="stack">
+          <div class="input-row">
+            <input id="ocrWeightInput" type="number" inputmode="decimal" step="0.1" placeholder="0.0" required />
+            <div class="segmented" id="ocrUnitToggle">
+              <button type="button" data-unit="kg" class="active">kg</button>
+              <button type="button" data-unit="lbs">lbs</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <select id="ocrPersonSelect"></select>
+            <input id="ocrDateInput" type="date" required />
+          </div>
+          <button type="submit" class="btn-primary">Save Reading</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- EDIT ENTRY MODAL -->
+    <div id="editEntryModal" class="modal hidden">
+      <div class="sheet">
+        <div class="card-header">
+          <h2>Edit Entry</h2>
+          <button id="closeEditEntryBtn" class="link-btn" type="button">Close</button>
+        </div>
+        <form id="editEntryForm" class="stack">
+          <input id="editEntryId" type="hidden" />
+          <div class="input-row">
+            <input id="editEntryWeight" type="number" inputmode="decimal" step="0.1" required />
+            <select id="editEntryUnit">
+              <option value="kg">kg</option>
+              <option value="lbs">lbs</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <select id="editEntryPerson"></select>
+            <input id="editEntryDate" type="date" required />
+          </div>
+          <input id="editEntryNote" type="text" maxlength="80" placeholder="Note" />
+          <div class="grid-2">
+            <button type="submit" class="btn-primary">Save</button>
+            <button id="deleteEntryBtn" type="button" class="btn-danger">Delete</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- PERSON MODAL -->
+    <div id="personModal" class="modal hidden">
+      <div class="sheet">
+        <div class="card-header">
+          <h2 id="personModalTitle">Add Person</h2>
+          <button id="closePersonModalBtn" class="link-btn" type="button">Close</button>
+        </div>
+        <form id="personForm" class="stack">
+          <input id="personIdInput" type="hidden" />
+          <input id="personNameInput" type="text" maxlength="32" placeholder="Name" required />
+          <div class="grid-2">
+            <select id="personUnitInput">
+              <option value="kg">kg</option>
+              <option value="lbs">lbs</option>
+            </select>
+            <input id="personColorInput" type="color" value="#0A84FF" />
+          </div>
+          <div class="grid-2">
+            <button type="submit" class="btn-primary">Save</button>
+            <button id="deletePersonBtn" type="button" class="btn-danger hidden">Delete</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
